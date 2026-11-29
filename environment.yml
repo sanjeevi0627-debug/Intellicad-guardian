@@ -1,9 +1,0 @@
-name: guardian
-channels:
-  - conda-forge
-dependencies:
-  - python=3.11
-  - pythonocc-core=7.7.2
-  - streamlit
-  - pandas
-  - pyyaml
