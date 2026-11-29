@@ -1,0 +1,42 @@
+# IntelliCAD Guardian - default rule set (edit or copy per customer / component)
+thresholds:
+  small_edge: 0.1          # mm, edges shorter than this are flagged
+  small_face_area: 0.01    # mm^2, faces smaller than this are flagged
+  sewing_tolerance: 0.01   # mm
+  fix_precision: 0.01      # mm, ShapeFix precision
+
+metadata:
+  require_product_name: true
+  require_material: false
+  generic_name_patterns: ["Open CASCADE", "untitled", "Product"]
+  default_product_name: null   # null = use file name
+
+severity:                  # 0..1, impact if the defect stays
+  invalid_solid: 1.0
+  open_shell: 0.9
+  small_face: 0.4
+  small_edge: 0.3
+  missing_product_name: 0.1
+  missing_material: 0.2
+
+confidence:                # 0..1, confidence that the automatic fix is correct
+  invalid_solid: 0.5
+  open_shell: 0.7
+  small_face: 0.8
+  small_edge: 0.8
+  missing_product_name: 1.0
+  missing_material: 0.0
+
+risk:
+  critical_zone_mm: 2.0            # defect within (hole radius + this) of a hole axis = design-sensitive
+  auto_fix_risk_max: 0.35          # risk above this needs engineer approval
+  always_require_approval: [invalid_solid]
+  manual_only: [missing_material]  # cannot be fixed automatically
+
+fingerprint_tolerance:
+  volume_pct: 0.5
+  area_pct: 0.5
+  bbox: 0.01
+  hole_position: 0.01
+  hole_diameter: 0.005
+  distance: 0.01
