@@ -157,31 +157,29 @@ const tag=document.getElementById('t');
 </script></body></html>"""
 
 
-def stl_b64(shape):
+@st.cache_data(show_spinner=False)
+def stl_b64(path, mtime):
+    """Mesh in a separate process (safe against native crashes); cached per file version."""
+    out = tempfile.NamedTemporaryFile(suffix=".stl", delete=False)
+    out.close()
     try:
-        from OCC.Core.BRepMesh import BRepMesh_IncrementalMesh
-        from OCC.Core.StlAPI import StlAPI_Writer
-        BRepMesh_IncrementalMesh(shape, 0.3, False, 0.4, True)
-        w = StlAPI_Writer()
-        try:
-            w.SetASCIIMode(True)
-        except Exception:
-            pass
-        f = tempfile.NamedTemporaryFile(suffix=".stl", delete=False)
-        f.close()
-        w.Write(shape, f.name)
-        data = open(f.name, "rb").read()
-        os.remove(f.name)
-        return base64.b64encode(data).decode()
+        here = os.path.dirname(os.path.abspath(__file__))
+        r = subprocess.run([sys.executable, "mesh_worker.py", path, out.name], cwd=here, capture_output=True, timeout=90)
+        if r.returncode != 0 or os.path.getsize(out.name) == 0:
+            return ""
+        return base64.b64encode(open(out.name, "rb").read()).decode()
     except Exception:
         return ""
+    finally:
+        if os.path.exists(out.name):
+            os.remove(out.name)
 
 
-def viewer(shape, defects, height=470, legend=True):
+def viewer(path, defects, height=470, legend=True):
     pins = [{"p": list(d["location"]), "c": COL[d["action"]]} for d in defects if d.get("location")]
     leg = ('<div class=leg><span><i style="background:#0F7B6C"></i>Auto-fix</span><span><i style="background:#E0A100"></i>'
            'Needs approval</span><span><i style="background:#C23A4B"></i>Manual fix</span></div>') if legend and pins else ""
-    components.html(VIEWER.replace("__STL__", stl_b64(shape)).replace("__PINS__", json.dumps(pins)).replace("__LEG__", leg), height=height)
+    components.html(VIEWER.replace("__STL__", stl_b64(path, os.path.getmtime(path))).replace("__PINS__", json.dumps(pins)).replace("__LEG__", leg), height=height)
 
 
 def ensure_samples():
@@ -232,8 +230,11 @@ with tab_w:
             if up:
                 os.makedirs("uploads", exist_ok=True)
                 src = os.path.join("uploads", up.name)
-                with open(src, "wb") as f:
-                    f.write(up.getbuffer())
+                ukey = (up.name, up.size, getattr(up, "file_id", None))
+                if st.session_state.get("ukey") != ukey or not os.path.exists(src):
+                    with open(src, "wb") as f:
+                        f.write(up.getbuffer())
+                    st.session_state.ukey = ukey
             elif demo != "Choose a model":
                 ensure_samples()
                 src = f"samples/{DEMOS[demo]}.step"
@@ -278,7 +279,7 @@ with tab_w:
         with st.container(key="panel_view"):
             if src and ctx:
                 H(f'<div class="vp-title"><div class="sec" style="margin:0">Model viewport</div><span>{html.escape(os.path.basename(src))}</span></div>')
-                viewer(ctx["shape"], ctx["defects"])
+                viewer(src, ctx["defects"])
             else:
                 H("""<div class="hero"><h1>Fix the geometry. Keep the design intent.</h1>
                 <p>Upload a STEP file. Guardian finds the defects, repairs the low-risk ones, asks you about the rest, and proves that your holes, dimensions and mounting distances did not move.</p>
@@ -303,7 +304,7 @@ with tab_w:
             with st.container(key="panel_res1"):
                 H('<div class="sec">Cleaned model</div>')
                 if rep["output_file"]:
-                    viewer(load_step(rep["output_file"]), [], height=330, legend=False)
+                    viewer(rep["output_file"], [], height=330, legend=False)
                 else:
                     H('<div class="sub">The correction was rolled back, so no cleaned file was produced. Your original file is unchanged.</div>')
                 d1, d2 = st.columns(2)

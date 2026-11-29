@@ -1,4 +1,7 @@
 """Generates sample STEP files (clean + seeded defects) into ./samples"""
+import os
+import core  # noqa: F401  (enables OCC/OCP compatibility)
+os.makedirs("samples", exist_ok=True)
 from OCC.Core.BRepPrimAPI import BRepPrimAPI_MakeBox, BRepPrimAPI_MakeCylinder
 from OCC.Core.BRepAlgoAPI import BRepAlgoAPI_Cut
 from OCC.Core.BRepBuilderAPI import BRepBuilderAPI_Copy

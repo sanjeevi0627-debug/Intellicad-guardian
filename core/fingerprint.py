@@ -4,7 +4,7 @@ from OCC.Core.GProp import GProp_GProps
 from OCC.Core.Bnd import Bnd_Box
 from OCC.Core.BRepAdaptor import BRepAdaptor_Surface
 from OCC.Core.GeomAbs import GeomAbs_Cylinder
-from .occ_compat import surface_props, volume_props, bbox_add, unique_subshapes
+from .occ_compat import surface_props, volume_props, bbox_add, unique_subshapes, to_face
 
 
 def _canon(p, d):
@@ -30,11 +30,12 @@ def extract_fingerprint(shape, volume_reliable=True):
 
     box = Bnd_Box()
     bbox_add(shape, box)
-    x0, y0, z0, x1, y1, z1 = box.Get()
+    lo, hi = box.CornerMin(), box.CornerMax()
+    x0, y0, z0, x1, y1, z1 = lo.X(), lo.Y(), lo.Z(), hi.X(), hi.Y(), hi.Z()
 
     feats, seen = [], set()
     for f in unique_subshapes(shape, TopAbs_FACE):
-        s = BRepAdaptor_Surface(f, True)
+        s = BRepAdaptor_Surface(to_face(f), True)
         if s.GetType() != GeomAbs_Cylinder:
             continue
         cyl = s.Cylinder()

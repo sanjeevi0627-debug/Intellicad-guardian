@@ -1,0 +1,4 @@
+# pythonocc-core must come from conda:  conda install -c conda-forge pythonocc-core=7.7.2
+pyyaml
+streamlit
+pandas
